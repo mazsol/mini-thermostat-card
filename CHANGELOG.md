@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.3.0](https://github.com-mazsol/mazsol/mini-thermostat-card/compare/2.2.2...2.3.0) (2026-12-02)
+
+### Features
+
+* resolve icons for custom preset/fan/swing values, add tooltips and fixed decimals ([4fa7db4](https://github.com-mazsol/mazsol/mini-thermostat-card/commit/4fa7db472a3fefe090bdd35221f987bbb16a4c89))
+* respect temperature limits, handle unavailable/range targets, locale decimals and horizontal swing ([40ee62c](https://github.com-mazsol/mazsol/mini-thermostat-card/commit/40ee62c7052d2148cc076ae92a0f9e135c016c3d))
+* show a label under every icon with show_mode_labels ([c0c34d2](https://github.com-mazsol/mazsol/mini-thermostat-card/commit/c0c34d2d501501ffe86fbe72c755763127034509))
+
+### Bug Fixes
+
+* compact row temperature control, handle unknown switch state, persist Kilo in devcontainer ([e2bdf46](https://github.com-mazsol/mazsol/mini-thermostat-card/commit/e2bdf46373ce2bb66102de3042dc529681272517))
+
 ## [2.2.2](///compare/2.2.1...2.2.2) (2026-05-26)
 
 ## [2.2.1](///compare/2.2.0...2.2.1) (2026-05-26)

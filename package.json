@@ -1,6 +1,6 @@
 {
   "name": "mini-thermostat-card",
-  "version": "2.2.2",
+  "version": "2.3.0",
   "type": "module",
   "description": "Lovelace mini-thermostat-card",
   "keywords": [
