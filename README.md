@@ -164,7 +164,7 @@ temperature_style:
 | `show_fan_modes`        | boolean        | No       | Show fan mode controls                           | `false`             |
 | `show_swing_modes`      | boolean        | No       | Show swing mode controls                         | `false`             |
 | `show_swing_horizontal_modes` | boolean  | No       | Show horizontal swing mode controls (if the entity supports them) | `false` |
-| `show_mode_labels`      | boolean        | No       | Show the name of the selected mode under each button group (useful on touch screens without tooltips) | `false` |
+| `show_mode_labels`      | boolean        | No       | Show a text label under every icon button (modes, presets, fan, swing, away, related entities); useful on touch screens without tooltips | `false` |
 | `show_away_mode`        | boolean        | No       | Show away mode controls (water heaters only)     | `false`             |
 | `show_related_entities` | boolean        | No       | Display related entities from same device        | `false`             |
 | `icons`                 | object         | No       | Icon overrides for preset, fan and swing values (see [Custom Icons](#custom-icons-for-preset-fan-and-swing-modes)) | - |

@@ -35,7 +35,7 @@
     "show_fan_modes": "Show Fan Modes",
     "show_swing_modes": "Show Swing Modes",
     "show_swing_horizontal_modes": "Show Horizontal Swing Modes",
-    "show_mode_labels": "Show Selected Mode Names",
+    "show_mode_labels": "Show Labels Under Icons",
     "show_away_mode": "Show Away Mode",
     "show_related_entities": "Show Related Entities",
     "icons": "Custom icons (YAML)"

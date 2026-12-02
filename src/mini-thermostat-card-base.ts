@@ -81,7 +81,7 @@ export interface MiniThermostatCardConfig {
   show_fan_modes?: boolean;
   show_swing_modes?: boolean;
   show_swing_horizontal_modes?: boolean;
-  show_mode_labels?: boolean; // show the name of the selected mode under each button group (touch friendly)
+  show_mode_labels?: boolean; // show a text label under every icon button (touch friendly)
   show_away_mode?: boolean;
   show_related_entities?: boolean;
   style?: {
@@ -316,7 +316,7 @@ export class MiniThermostatCardBase extends LitElement {
     ];
 
     return html`
-      <ha-card class="${this.stateObj.state}" style="${this.getStyle()}">
+      <ha-card class="${this.stateObj.state}${this.showModeLabels ? ' with-labels' : ''}" style="${this.getStyle()}">
         ${debugInfoHtml}
         <section id="tempControls">
           <div class="sensors">
@@ -402,6 +402,7 @@ export class MiniThermostatCardBase extends LitElement {
                         >
                           <ha-icon style="display:flex" icon="${icon}"></ha-icon>
                         </ha-icon-button>
+                        ${this.renderItemLabel(entityName)}
                       </div>
                     `;
                   })}
@@ -670,10 +671,10 @@ export class MiniThermostatCardBase extends LitElement {
                 >
                   <ha-svg-icon .path=${this.getModeIcon(mode)}></ha-svg-icon>
                 </ha-icon-button>
+                ${this.renderItemLabel(modeLabel)}
               </div>
             `;
           })}
-        ${this.renderCaption(stateObj.state, 'component.' + this.domain + '.entity_component._.state.')}
       </div>
     `;
   }
@@ -726,13 +727,10 @@ export class MiniThermostatCardBase extends LitElement {
                   attributeValue: presetMode,
                 })}
               </ha-icon-button>
+              ${this.renderItemLabel(presetModeLabel)}
             </div>
           `;
         })}
-        ${this.renderCaption(
-          stateObj.attributes.preset_mode,
-          'component.climate.entity_component._.state_attributes.preset_mode.state.',
-        )}
       </div>
     `;
   }
@@ -785,13 +783,10 @@ export class MiniThermostatCardBase extends LitElement {
                   attributeValue: fanMode,
                 })}
               </ha-icon-button>
+              ${this.renderItemLabel(fanModeLabel)}
             </div>
           `;
         })}
-        ${this.renderCaption(
-          stateObj.attributes.fan_mode,
-          'component.climate.entity_component._.state_attributes.fan_mode.state.',
-        )}
       </div>
     `;
   }
@@ -866,10 +861,10 @@ export class MiniThermostatCardBase extends LitElement {
                   attributeValue: swingMode,
                 })}
               </ha-icon-button>
+              ${this.renderItemLabel(swingModeLabel)}
             </div>
           `;
         })}
-        ${this.renderCaption(current, info.translationPrefix)}
       </div>
     `;
   }
@@ -906,10 +901,9 @@ export class MiniThermostatCardBase extends LitElement {
     });
   }
 
-  // Name of the selected value under a button group, for touch screens where tooltips do not exist
-  private renderCaption(value: unknown, translationPrefix: string) {
-    if (!this.showModeLabels || value === undefined || value === null || value === '') return nothing;
-    return html`<div class="mode-caption">${this.haLocalize(String(value), translationPrefix)}</div>`;
+  // Name of an icon button, shown under the icon when show_mode_labels is enabled (touch screens have no tooltips)
+  private renderItemLabel(label: string) {
+    return this.showModeLabels && label ? html`<div class="item-label">${label}</div>` : nothing;
   }
 
   private renderAwayMode({ hide, stateObj }) {
@@ -936,13 +930,10 @@ export class MiniThermostatCardBase extends LitElement {
               >
                 <ha-svg-icon .path=${mode === 'on' ? mdiAccountArrowRight : mdiAccount}></ha-svg-icon>
               </ha-icon-button>
+              ${this.renderItemLabel(modeLabel)}
             </div>
           `;
         })}
-        ${this.renderCaption(
-          currentAwayMode,
-          'component.water_heater.entity_component._.state_attributes.away_mode.state.',
-        )}
       </div>
     `;
   }

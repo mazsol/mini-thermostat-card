@@ -35,7 +35,7 @@
     "show_fan_modes": "Ventilátor módok megjelenítése",
     "show_swing_modes": "Swing módok megjelenítése",
     "show_swing_horizontal_modes": "Vízszintes swing módok megjelenítése",
-    "show_mode_labels": "Kiválasztott mód nevének megjelenítése",
+    "show_mode_labels": "Feliratok megjelenítése az ikonok alatt",
     "show_away_mode": "Távol lévő mód megjelenítése",
     "show_related_entities": "Kapcsolódó entitások megjelenítése",
     "icons": "Egyéni ikonok (YAML)"

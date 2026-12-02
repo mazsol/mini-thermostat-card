@@ -78,14 +78,25 @@ export const MINI_THERMOSTAT_CARD_STYLE = css`
   .temp-control ha-icon-button[disabled] {
     opacity: 0.35;
   }
-  /* Name of the selected mode under a button group (show_mode_labels) */
-  .mode-caption {
-    flex-basis: 100%;
-    text-align: center;
-    font-size: 0.75rem;
-    line-height: 1;
+  /* Name of every icon under the icon (show_mode_labels) */
+  .with-labels :is(.mode-item, .preset-mode-item, .fan-mode-item, .swing-mode-item, .away-mode-item, .related-item) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 64px;
     padding-bottom: 4px;
-    color: var(--secondary-text-color);
+  }
+  .item-label {
+    width: 100%;
+    margin-top: -2px;
+    text-align: center;
+    font-size: 0.7rem;
+    line-height: 1.1;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
   }
   ha-control-select-menu {
     width: 140px;
