@@ -6,6 +6,10 @@
     "--network=host",
     "--env-file=${localWorkspaceFolder}/.env"
   ],
+  "containerEnv": {
+    // The mounted macOS ~/.ssh/config contains "UseKeychain", which Linux OpenSSH does not know
+    "GIT_SSH_COMMAND": "ssh -o IgnoreUnknown=UseKeychain"
+  },
   "forwardPorts": [5000, 9123],
   "portsAttributes": {
     "5000": {
