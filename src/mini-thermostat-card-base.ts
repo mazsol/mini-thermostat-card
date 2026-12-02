@@ -295,9 +295,11 @@ export class MiniThermostatCardBase extends LitElement {
               >
                 ${this.tempDisplay}
               </h3>
-              ${showTempUnit
-                ? html`<span class="temp-unit" style="${this.getTemperatureStyle(true)}">${tempUnit}</span>`
-                : ''}
+              ${
+                showTempUnit
+                  ? html`<span class="temp-unit" style="${this.getTemperatureStyle(true)}">${tempUnit}</span>`
+                  : ''
+              }
             </div>
             <ha-icon-button class="last" @click=${() => this.setTemperature(-this.stepSize)}>
               <ha-icon style="display:flex" icon="${iconRB}"></ha-icon>
@@ -305,49 +307,59 @@ export class MiniThermostatCardBase extends LitElement {
           </div>
         </section>
 
-        ${this.displayMode === 'buttons'
-          ? html`
-              ${this.renderModes({ hide: !showModes, stateObj })}
-              ${this.renderPresetModes({ hide: !showPresetModes, stateObj })}
-              ${this.renderFanModes({ hide: !showFanModes, stateObj })}
-              ${this.renderSwingModes({ hide: !showSwingModes, stateObj })}
-              ${this.renderAwayMode({ hide: !showAwayMode, stateObj })}
-            `
-          : html`
-              <div id="dropdown-modes">
-                ${this.renderModesDropdown({ hide: !showModes, stateObj })}
-                ${this.renderPresetModesDropdown({ hide: !showPresetModes, stateObj })}
-                ${this.renderFanModesDropdown({ hide: !showFanModes, stateObj })}
-                ${this.renderSwingModesDropdown({ hide: !showSwingModes, stateObj })}
-                ${this.renderAwayModeDropdown({ hide: !showAwayMode, stateObj })}
-              </div>
-            `}
-        ${this.showRelatedEntities && this.releatedEntities !== undefined
-          ? html`
-              <div id="relatedEntities">
-                <div class="modes-title"></div>
-                ${this.releatedEntities.map((entity) => {
-                  const relatedStateObj = this.hass.states[entity[0]];
-                  const icon = this.getIcon(relatedStateObj);
-                  // 'unknown'/'unavailable' must not look active, otherwise colour and icon disagree
-                  const active = relatedStateObj.state === 'on';
-                  // Get friendly name and clean up ID prefixes and suffixes
-                  let entityName = relatedStateObj.attributes.friendly_name || relatedStateObj.entity_id.split('.')[1];
-                  // Remove hex ID prefix (e.g., "502cc6c52f2d Panel fény" -> "Panel fény")
-                  entityName = entityName.replace(/^[0-9a-f]{12,}\s+/i, '');
-                  // Remove entity_id suffix in parentheses (e.g., "Panel Light (switch.xxx)" -> "Panel Light")
-                  entityName = entityName.replace(/\s*\(.*?\)\s*$/g, '').trim();
-                  return html`
-                    <div class="related-item ${active ? 'active-state' : ''}" title="${entityName}">
-                      <ha-icon-button label="${entityName}" title="${entityName}" class="" @click=${() => this.toggleState(relatedStateObj)}>
-                        <ha-icon style="display:flex" icon="${icon}"></ha-icon>
-                      </ha-icon-button>
-                    </div>
-                  `;
-                })}
-              </div>
-            `
-          : ''}
+        ${
+          this.displayMode === 'buttons'
+            ? html`
+                ${this.renderModes({ hide: !showModes, stateObj })}
+                ${this.renderPresetModes({ hide: !showPresetModes, stateObj })}
+                ${this.renderFanModes({ hide: !showFanModes, stateObj })}
+                ${this.renderSwingModes({ hide: !showSwingModes, stateObj })}
+                ${this.renderAwayMode({ hide: !showAwayMode, stateObj })}
+              `
+            : html`
+                <div id="dropdown-modes">
+                  ${this.renderModesDropdown({ hide: !showModes, stateObj })}
+                  ${this.renderPresetModesDropdown({ hide: !showPresetModes, stateObj })}
+                  ${this.renderFanModesDropdown({ hide: !showFanModes, stateObj })}
+                  ${this.renderSwingModesDropdown({ hide: !showSwingModes, stateObj })}
+                  ${this.renderAwayModeDropdown({ hide: !showAwayMode, stateObj })}
+                </div>
+              `
+        }
+        ${
+          this.showRelatedEntities && this.releatedEntities !== undefined
+            ? html`
+                <div id="relatedEntities">
+                  <div class="modes-title"></div>
+                  ${this.releatedEntities.map((entity) => {
+                    const relatedStateObj = this.hass.states[entity[0]];
+                    const icon = this.getIcon(relatedStateObj);
+                    // 'unknown'/'unavailable' must not look active, otherwise colour and icon disagree
+                    const active = relatedStateObj.state === 'on';
+                    // Get friendly name and clean up ID prefixes and suffixes
+                    let entityName =
+                      relatedStateObj.attributes.friendly_name || relatedStateObj.entity_id.split('.')[1];
+                    // Remove hex ID prefix (e.g., "502cc6c52f2d Panel fény" -> "Panel fény")
+                    entityName = entityName.replace(/^[0-9a-f]{12,}\s+/i, '');
+                    // Remove entity_id suffix in parentheses (e.g., "Panel Light (switch.xxx)" -> "Panel Light")
+                    entityName = entityName.replace(/\s*\(.*?\)\s*$/g, '').trim();
+                    return html`
+                      <div class="related-item ${active ? 'active-state' : ''}" title="${entityName}">
+                        <ha-icon-button
+                          label="${entityName}"
+                          title="${entityName}"
+                          class=""
+                          @click=${() => this.toggleState(relatedStateObj)}
+                        >
+                          <ha-icon style="display:flex" icon="${icon}"></ha-icon>
+                        </ha-icon-button>
+                      </div>
+                    `;
+                  })}
+                </div>
+              `
+            : ''
+        }
       </ha-card>
     `;
   }
@@ -539,7 +551,12 @@ export class MiniThermostatCardBase extends LitElement {
             const modeLabel = this.haLocalize(mode, 'component.' + this.domain + '.entity_component._.state.');
             return html`
               <div class="mode-item ${selected ? 'selected-mode' : ''}" title="${modeLabel}">
-                <ha-icon-button label="${modeLabel}" title="${modeLabel}" class="" @click=${() => this.setMode(stateObj, mode)}>
+                <ha-icon-button
+                  label="${modeLabel}"
+                  title="${modeLabel}"
+                  class=""
+                  @click=${() => this.setMode(stateObj, mode)}
+                >
                   <ha-svg-icon .path=${this.getModeIcon(mode)}></ha-svg-icon>
                 </ha-icon-button>
               </div>
@@ -585,7 +602,11 @@ export class MiniThermostatCardBase extends LitElement {
           );
           return html`
             <div class="preset-mode-item ${selected ? 'selected-mode' : ''}" title="${presetModeLabel}">
-              <ha-icon-button label="${presetModeLabel}" title="${presetModeLabel}" @click=${() => this.setPresetMode(stateObj, presetMode)}>
+              <ha-icon-button
+                label="${presetModeLabel}"
+                title="${presetModeLabel}"
+                @click=${() => this.setPresetMode(stateObj, presetMode)}
+              >
                 ${this.getAttributeIcon({
                   slot: '',
                   stateObj,
@@ -636,7 +657,11 @@ export class MiniThermostatCardBase extends LitElement {
           );
           return html`
             <div class="fan-mode-item ${selected ? 'selected-mode' : ''}" title="${fanModeLabel}">
-              <ha-icon-button label="${fanModeLabel}" title="${fanModeLabel}" @click=${() => this.setFanMode(stateObj, fanMode)}>
+              <ha-icon-button
+                label="${fanModeLabel}"
+                title="${fanModeLabel}"
+                @click=${() => this.setFanMode(stateObj, fanMode)}
+              >
                 ${this.getAttributeIcon({
                   slot: '',
                   stateObj,
@@ -687,7 +712,12 @@ export class MiniThermostatCardBase extends LitElement {
           );
           return html`
             <div class="swing-mode-item ${selected ? 'selected-mode' : ''}" title="${swingModeLabel}">
-              <ha-icon-button label="${swingModeLabel}" title="${swingModeLabel}" class="" @click=${() => this.setSwingMode(stateObj, swingMode)}>
+              <ha-icon-button
+                label="${swingModeLabel}"
+                title="${swingModeLabel}"
+                class=""
+                @click=${() => this.setSwingMode(stateObj, swingMode)}
+              >
                 ${this.getAttributeIcon({
                   slot: '',
                   stateObj,
@@ -741,7 +771,12 @@ export class MiniThermostatCardBase extends LitElement {
           );
           return html`
             <div class="away-mode-item ${selected ? 'selected-mode' : ''}" title="${modeLabel}">
-              <ha-icon-button label="${modeLabel}" title="${modeLabel}" class="" @click=${() => this.setAwayMode(stateObj, mode)}>
+              <ha-icon-button
+                label="${modeLabel}"
+                title="${modeLabel}"
+                class=""
+                @click=${() => this.setAwayMode(stateObj, mode)}
+              >
                 <ha-svg-icon .path=${mode === 'on' ? mdiAccountArrowRight : mdiAccount}></ha-svg-icon>
               </ha-icon-button>
             </div>
