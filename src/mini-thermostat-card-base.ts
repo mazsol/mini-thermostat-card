@@ -7,6 +7,7 @@ import debounceFn from 'debounce-fn';
 import { mdiTuneVariant, mdiAccount, mdiAccountArrowRight } from '@mdi/js';
 
 import { ICONS, UNAVAILABLE, UNKNOWN } from './const';
+import { AttributeIconsConfig, IconAttribute, resolveAttributeIcon } from './attribute-icons';
 import { MINI_THERMOSTAT_CARD_STYLE } from './styles';
 import { supportsFeature } from './ha-frontend/common/entity/supports-feature';
 import { computeDomain } from './ha-frontend/common/entity/compute_domain';
@@ -68,6 +69,7 @@ export interface MiniThermostatCardConfig {
   show_modes?: boolean;
   show_preset_modes?: boolean;
   preset_modes?: string[]; // ordered list of preset modes to display; if empty/undefined, all presets are shown
+  icons?: AttributeIconsConfig; // optional icon overrides per attribute value, e.g. icons.fan_mode['medium low']
   show_fan_modes?: boolean;
   show_swing_modes?: boolean;
   show_away_mode?: boolean;
@@ -291,7 +293,7 @@ export class MiniThermostatCardBase extends LitElement {
                 class="current-value ${this.updatingValues ? 'updating' : ''}"
                 style="${this.getTemperatureStyle(false)}"
               >
-                ${this.temp}
+                ${this.tempDisplay}
               </h3>
               ${showTempUnit
                 ? html`<span class="temp-unit" style="${this.getTemperatureStyle(true)}">${tempUnit}</span>`
@@ -337,7 +339,7 @@ export class MiniThermostatCardBase extends LitElement {
                   entityName = entityName.replace(/\s*\(.*?\)\s*$/g, '').trim();
                   return html`
                     <div class="related-item ${active ? 'active-state' : ''}" title="${entityName}">
-                      <ha-icon-button class="" @click=${() => this.toggleState(relatedStateObj)}>
+                      <ha-icon-button label="${entityName}" title="${entityName}" class="" @click=${() => this.toggleState(relatedStateObj)}>
                         <ha-icon style="display:flex" icon="${icon}"></ha-icon>
                       </ha-icon-button>
                     </div>
@@ -365,9 +367,28 @@ export class MiniThermostatCardBase extends LitElement {
     { wait: 1000 },
   );
 
+  // Number of decimal places of a number (0.5 -> 1, 0.25 -> 2, 1 -> 0)
+  private countDecimals(value: unknown): number {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return 0;
+    const [, fraction = ''] = String(n).split('.');
+    return fraction.length;
+  }
+
+  // Decimals are shown whenever the temperature can have them (fractional step in the card config or on the
+  // entity), always with the same number of digits so that the control does not jump around.
+  private get tempDecimals(): number {
+    return Math.max(this.countDecimals(this.stepSize), this.countDecimals(this.stateObj?.attributes?.target_temp_step));
+  }
+
+  private get tempDisplay() {
+    return typeof this.temp === 'number' ? this.temp.toFixed(this.tempDecimals) : this.temp;
+  }
+
   private setTemperature(stepSize: number) {
     this.updatingValues = true;
-    this.temp += stepSize;
+    // round to avoid floating point noise (24.1 + 0.1 = 24.200000000000003)
+    this.temp = Number((this.temp + stepSize).toFixed(Math.max(this.tempDecimals, this.countDecimals(this.temp))));
     this.requestUpdate();
     this._debouncedCallService(this.temp);
   }
@@ -488,6 +509,10 @@ export class MiniThermostatCardBase extends LitElement {
   }
 
   private getAttributeIcon({ slot, stateObj, attribute, attributeValue }) {
+    const fallbackIcon = resolveAttributeIcon(attribute as IconAttribute, attributeValue, this.config?.icons);
+    if (fallbackIcon) {
+      return html`<ha-icon slot=${slot} style="display:flex" icon="${fallbackIcon}"></ha-icon>`;
+    }
     return attributeValue
       ? html`
           <ha-attribute-icon
@@ -514,7 +539,7 @@ export class MiniThermostatCardBase extends LitElement {
             const modeLabel = this.haLocalize(mode, 'component.' + this.domain + '.entity_component._.state.');
             return html`
               <div class="mode-item ${selected ? 'selected-mode' : ''}" title="${modeLabel}">
-                <ha-icon-button class="" @click=${() => this.setMode(stateObj, mode)}>
+                <ha-icon-button label="${modeLabel}" title="${modeLabel}" class="" @click=${() => this.setMode(stateObj, mode)}>
                   <ha-svg-icon .path=${this.getModeIcon(mode)}></ha-svg-icon>
                 </ha-icon-button>
               </div>
@@ -560,7 +585,7 @@ export class MiniThermostatCardBase extends LitElement {
           );
           return html`
             <div class="preset-mode-item ${selected ? 'selected-mode' : ''}" title="${presetModeLabel}">
-              <ha-icon-button @click=${() => this.setPresetMode(stateObj, presetMode)}>
+              <ha-icon-button label="${presetModeLabel}" title="${presetModeLabel}" @click=${() => this.setPresetMode(stateObj, presetMode)}>
                 ${this.getAttributeIcon({
                   slot: '',
                   stateObj,
@@ -583,14 +608,8 @@ export class MiniThermostatCardBase extends LitElement {
       label: this.haLocalize(mode, 'component.climate.entity_component._.state_attributes.preset_mode.state.'),
     }));
 
-    const renderMenuIcon = (value: string) => html`
-      <ha-attribute-icon
-        .hass=${this.hass}
-        .stateObj=${stateObj}
-        attribute="preset_mode"
-        .attributeValue=${value}
-      ></ha-attribute-icon>
-    `;
+    const renderMenuIcon = (value: string) =>
+      this.getAttributeIcon({ slot: '', stateObj, attribute: 'preset_mode', attributeValue: value });
 
     return this.renderDropdown({
       stateObj,
@@ -617,7 +636,7 @@ export class MiniThermostatCardBase extends LitElement {
           );
           return html`
             <div class="fan-mode-item ${selected ? 'selected-mode' : ''}" title="${fanModeLabel}">
-              <ha-icon-button @click=${() => this.setFanMode(stateObj, fanMode)}>
+              <ha-icon-button label="${fanModeLabel}" title="${fanModeLabel}" @click=${() => this.setFanMode(stateObj, fanMode)}>
                 ${this.getAttributeIcon({
                   slot: '',
                   stateObj,
@@ -640,14 +659,8 @@ export class MiniThermostatCardBase extends LitElement {
       label: this.haLocalize(mode, 'component.climate.entity_component._.state_attributes.fan_mode.state.'),
     }));
 
-    const renderMenuIcon = (value: string) => html`
-      <ha-attribute-icon
-        .hass=${this.hass}
-        .stateObj=${stateObj}
-        attribute="fan_mode"
-        .attributeValue=${value}
-      ></ha-attribute-icon>
-    `;
+    const renderMenuIcon = (value: string) =>
+      this.getAttributeIcon({ slot: '', stateObj, attribute: 'fan_mode', attributeValue: value });
 
     return this.renderDropdown({
       stateObj,
@@ -674,7 +687,7 @@ export class MiniThermostatCardBase extends LitElement {
           );
           return html`
             <div class="swing-mode-item ${selected ? 'selected-mode' : ''}" title="${swingModeLabel}">
-              <ha-icon-button class="" @click=${() => this.setSwingMode(stateObj, swingMode)}>
+              <ha-icon-button label="${swingModeLabel}" title="${swingModeLabel}" class="" @click=${() => this.setSwingMode(stateObj, swingMode)}>
                 ${this.getAttributeIcon({
                   slot: '',
                   stateObj,
@@ -697,14 +710,8 @@ export class MiniThermostatCardBase extends LitElement {
       label: this.haLocalize(mode, 'component.climate.entity_component._.state_attributes.swing_mode.state.'),
     }));
 
-    const renderMenuIcon = (value: string) => html`
-      <ha-attribute-icon
-        .hass=${this.hass}
-        .stateObj=${stateObj}
-        attribute="swing_mode"
-        .attributeValue=${value}
-      ></ha-attribute-icon>
-    `;
+    const renderMenuIcon = (value: string) =>
+      this.getAttributeIcon({ slot: '', stateObj, attribute: 'swing_mode', attributeValue: value });
 
     return this.renderDropdown({
       stateObj,
@@ -734,7 +741,7 @@ export class MiniThermostatCardBase extends LitElement {
           );
           return html`
             <div class="away-mode-item ${selected ? 'selected-mode' : ''}" title="${modeLabel}">
-              <ha-icon-button class="" @click=${() => this.setAwayMode(stateObj, mode)}>
+              <ha-icon-button label="${modeLabel}" title="${modeLabel}" class="" @click=${() => this.setAwayMode(stateObj, mode)}>
                 <ha-svg-icon .path=${mode === 'on' ? mdiAccountArrowRight : mdiAccount}></ha-svg-icon>
               </ha-icon-button>
             </div>
@@ -777,7 +784,14 @@ export class MiniThermostatCardBase extends LitElement {
     // Fallback: older HA versions expose translations via hass.resources
     const lang = (this.hass.selectedLanguage || this.hass.language) as string;
     const translations = this.hass.resources?.[lang];
-    return translations?.[key] ?? label;
+    return translations?.[key] ?? this.humanize(label, prefix);
+  }
+
+  // "fixed_upper_middle" -> "Fixed upper middle" for values without a translation (only for value labels)
+  private humanize(label: string, prefix: string): string {
+    if (!prefix) return label;
+    const text = label.replace(/[_-]+/g, ' ').trim();
+    return text.charAt(0).toUpperCase() + text.slice(1);
   }
 
   private getIcon(stateObj) {

@@ -165,6 +165,7 @@ temperature_style:
 | `show_swing_modes`      | boolean        | No       | Show swing mode controls                         | `false`             |
 | `show_away_mode`        | boolean        | No       | Show away mode controls (water heaters only)     | `false`             |
 | `show_related_entities` | boolean        | No       | Display related entities from same device        | `false`             |
+| `icons`                 | object         | No       | Icon overrides for preset, fan and swing values (see [Custom Icons](#custom-icons-for-preset-fan-and-swing-modes)) | - |
 | `style`                 | object         | No       | Custom styles for the card                       | -                   |
 | `style.font_family`     | string         | No       | Font family for the entire card                  | Default theme font  |
 | `temperature_style`     | object         | No       | Custom styles for temperature display            | -                   |
@@ -236,6 +237,30 @@ preset_modes:
 ```
 
 Presets not listed in `preset_modes` are hidden. If `preset_modes` is omitted, all presets are shown in their default order. The order and visibility can also be configured via the visual editor.
+
+### Custom Icons for Preset, Fan and Swing Modes
+
+Home Assistant only provides icons for the standard values (`eco`, `auto`, `low`, `vertical`, ...). For
+everything else the card picks an icon automatically: first from a built-in table of common values, then
+by guessing from keywords in the value name (`quiet`, `turbo`, `upper`, `left`, numbers, ...), and finally
+a generic icon of the attribute. Matching ignores case and treats `_`, `-` and spaces alike.
+
+If the automatic icon does not suit you, override it per value (an override also wins over the icons
+provided by Home Assistant):
+
+```yaml
+type: custom:mini-thermostat-card
+entity: climate.living_room
+show_fan_modes: true
+show_swing_modes: true
+icons:
+  fan_mode:
+    medium low: mdi:fan-speed-1
+  swing_mode:
+    fixed_upper: mdi:arrow-up
+  preset_mode:
+    none: mdi:close
+```
 
 ### Dropdown Mode for Compact Display
 
