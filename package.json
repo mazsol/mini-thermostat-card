@@ -57,6 +57,7 @@
       "commitMessage": "v${version}"
     },
     "github": {
+      "host": "github.com",
       "release": true,
       "releaseName": "v${version}",
       "assets": [
