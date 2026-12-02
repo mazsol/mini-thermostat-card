@@ -6,7 +6,7 @@ import { HassEntity } from 'home-assistant-js-websocket';
 import debounceFn from 'debounce-fn';
 import { mdiTuneVariant, mdiAccount, mdiAccountArrowRight } from '@mdi/js';
 
-import { ICONS, UNAVAILABLE } from './const';
+import { ICONS, UNAVAILABLE, UNKNOWN } from './const';
 import { MINI_THERMOSTAT_CARD_STYLE } from './styles';
 import { supportsFeature } from './ha-frontend/common/entity/supports-feature';
 import { computeDomain } from './ha-frontend/common/entity/compute_domain';
@@ -327,7 +327,8 @@ export class MiniThermostatCardBase extends LitElement {
                 ${this.releatedEntities.map((entity) => {
                   const relatedStateObj = this.hass.states[entity[0]];
                   const icon = this.getIcon(relatedStateObj);
-                  const active = relatedStateObj.state !== 'off';
+                  // 'unknown'/'unavailable' must not look active, otherwise colour and icon disagree
+                  const active = relatedStateObj.state === 'on';
                   // Get friendly name and clean up ID prefixes and suffixes
                   let entityName = relatedStateObj.attributes.friendly_name || relatedStateObj.entity_id.split('.')[1];
                   // Remove hex ID prefix (e.g., "502cc6c52f2d Panel fény" -> "Panel fény")
@@ -814,6 +815,9 @@ export class MiniThermostatCardBase extends LitElement {
           iconOn = 'mdi:light-switch';
           iconOff = 'mdi:light-switch-off';
         }
+    }
+    if (state === UNKNOWN || state === UNAVAILABLE) {
+      return entity_id.includes('panel_light') ? 'mdi:lightbulb-question' : 'mdi:help-circle-outline';
     }
     return state === 'on' ? iconOn : iconOff;
   }

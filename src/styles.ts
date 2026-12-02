@@ -219,8 +219,17 @@ export const MINI_THERMOSTAT_CARD_STYLE = css`
   }
   .temp-control.row {
     flex-direction: row-reverse;
-    flex-wrap: wrap;
-    width: 45%;
+    /* Never wrap: the media queries below use the viewport width, not the card width,
+       so on a narrow card the minus button would drop to a second line. */
+    flex-wrap: nowrap;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    /* Size to the content (buttons + value) so the sensors keep as much room as possible */
+    width: auto;
+    min-width: 0;
+    padding: 0 4px;
+    --mdc-icon-button-size: 36px;
+    --ha-icon-button-size: 36px;
   }
   .temp-control.col {
     flex-direction: column;
@@ -256,9 +265,6 @@ export const MINI_THERMOSTAT_CARD_STYLE = css`
       font-size: 16px;
       line-height: 16px;
     }
-    .temp-control.row {
-      width: 72%;
-    }
     .temp-control.col {
       width: 45%;
     }
@@ -274,9 +280,6 @@ export const MINI_THERMOSTAT_CARD_STYLE = css`
     span.temp-unit {
       font-size: 16px;
       line-height: 16px;
-    }
-    .temp-control.row {
-      width: 67%;
     }
     .temp-control.col {
       width: 35%;
@@ -294,9 +297,6 @@ export const MINI_THERMOSTAT_CARD_STYLE = css`
       font-size: 16px;
       line-height: 16px;
     }
-    .temp-control.row {
-      width: 67%;
-    }
     .temp-control.col {
       width: 35%;
     }
@@ -312,9 +312,6 @@ export const MINI_THERMOSTAT_CARD_STYLE = css`
     span.temp-unit {
       font-size: 16px;
       line-height: 16px;
-    }
-    .temp-control.row {
-      width: 50%;
     }
     .temp-control.col {
       width: 30%;
@@ -332,9 +329,6 @@ export const MINI_THERMOSTAT_CARD_STYLE = css`
       font-size: 20px;
       line-height: 20px;
     }
-    .temp-control.row {
-      width: 70%;
-    }
     .temp-control.col {
       width: 40%;
     }
@@ -350,9 +344,6 @@ export const MINI_THERMOSTAT_CARD_STYLE = css`
     span.temp-unit {
       font-size: 20px;
       line-height: 20px;
-    }
-    .temp-control.row {
-      width: 75%;
     }
     .temp-control.col {
       width: 45%;

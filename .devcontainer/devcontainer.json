@@ -18,9 +18,11 @@
       "label": "Home Assistant"
     }
   },
-  "postCreateCommand": "npm install",
+  "postCreateCommand": "sudo chown -R node:node /home/node/.config /home/node/.local && npm install",
   "mounts": [
-    "source=${localEnv:HOME}${localEnv:USERPROFILE}/.ssh,target=/home/node/.ssh,type=bind,consistency=cached"
+    "source=${localEnv:HOME}${localEnv:USERPROFILE}/.ssh,target=/home/node/.ssh,type=bind,consistency=cached",
+    "source=mini-thermostat-card-kilo-config,target=/home/node/.config/kilo,type=volume",
+    "source=mini-thermostat-card-kilo-data,target=/home/node/.local/share/kilo,type=volume"
   ],
   "customizations": {
     "vscode": {
@@ -33,7 +35,8 @@
         "runem.lit-plugin",
         "auchenberg.vscode-browser-preview",
         "davidanson.vscode-markdownlint",
-        "redhat.vscode-yaml"
+        "redhat.vscode-yaml",
+        "kilocode.kilo-code"
       ],
       "settings": {
         "files.eol": "\n",
