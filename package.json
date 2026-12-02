@@ -42,7 +42,8 @@
     "rollup-plugin-serve": "^3.0.0",
     "tslib": "^2.8.1",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.46.4"
+    "typescript-eslint": "^8.46.4",
+    "vitest": "^4.1.12"
   },
   "release-it": {
     "hooks": {
@@ -93,13 +94,14 @@
   "resolutions": {},
   "scripts": {
     "start": "rollup -c --watch",
-    "build": "npm run clean && npm run lint && npm run rollup",
+    "build": "npm run clean && npm run lint && npm test && npm run rollup",
     "clean": "rimraf dist",
     "lint": "eslint src/*.ts",
     "format": "prettier --write \"src/**/*.{ts,js,json}\"",
     "format:check": "prettier --check \"src/**/*.{ts,js,json}\"",
     "rollup": "rollup -c",
     "prepare": "husky",
+    "test": "vitest run",
     "release": "release-it"
   }
 }
