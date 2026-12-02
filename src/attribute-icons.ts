@@ -8,7 +8,7 @@
 //   4. keyword based guess
 //   5. generic icon of the attribute
 
-export type IconAttribute = 'preset_mode' | 'fan_mode' | 'swing_mode';
+export type IconAttribute = 'preset_mode' | 'fan_mode' | 'swing_mode' | 'swing_horizontal_mode';
 export type AttributeIconsConfig = Partial<Record<IconAttribute, Record<string, string>>>;
 
 /** "Medium_Low", "medium-low" and " medium  low " are all the same value. */
@@ -24,16 +24,22 @@ const HA_ICON_VALUES: Record<IconAttribute, string[]> = {
   preset_mode: ['activity', 'away', 'boost', 'comfort', 'eco', 'home', 'sleep'],
   fan_mode: ['on', 'off', 'auto', 'low', 'medium', 'high'],
   swing_mode: ['on', 'off', 'vertical', 'horizontal', 'both'],
+  swing_horizontal_mode: ['on', 'off'],
 };
 
 const GENERIC_ICONS: Record<IconAttribute, string> = {
   preset_mode: 'mdi:tune-variant',
   fan_mode: 'mdi:fan',
   swing_mode: 'mdi:swap-vertical',
+  swing_horizontal_mode: 'mdi:swap-horizontal',
 };
 
 // Known integration specific values (keys are normalized).
 const KNOWN_ICONS: Record<IconAttribute, Record<string, string>> = {
+  swing_horizontal_mode: {
+    default: 'mdi:restore',
+    'full swing': 'mdi:arrow-left-right',
+  },
   preset_mode: {
     none: 'mdi:close-circle-outline',
   },
@@ -105,7 +111,7 @@ const SWING_VERTICAL_SWEEP = [
   'mdi:chevron-double-down',
 ];
 
-const guessSwingIcon = (value: string): string | undefined => {
+const guessSwingIcon = (value: string, horizontal = false): string | undefined => {
   if (/\b(off|stop|none)\b/.test(value)) return 'mdi:arrow-oscillating-off';
   if (/\b(both|3d|all)\b/.test(value)) return 'mdi:arrow-all';
 
@@ -119,6 +125,13 @@ const guessSwingIcon = (value: string): string | undefined => {
     return /\b(center|middle|centre)\b/.test(value) ? 'mdi:arrow-right-thin' : 'mdi:arrow-right';
   if (/\b(center|centre)\b/.test(value) && !/\b(upper|lower|top|bottom)\b/.test(value))
     return 'mdi:format-horizontal-align-center';
+
+  if (horizontal) {
+    if (/\b(middle|mid)\b/.test(value)) return 'mdi:format-horizontal-align-center';
+    if (/\b(swing|sweep|oscillat\w*|full|on|auto)\b/.test(value)) return 'mdi:arrow-left-right';
+    if (/\b(default|home|reset)\b/.test(value)) return 'mdi:restore';
+    return undefined;
+  }
 
   // vertical positions: fixed -> arrows, sweeping -> chevrons
   const sweep = /\b(swing|sweep|oscillat\w*|range|zone)\b/.test(value);
@@ -134,7 +147,9 @@ const guessSwingIcon = (value: string): string | undefined => {
 };
 
 const guessIcon = (attribute: IconAttribute, value: string): string | undefined => {
-  if (attribute === 'swing_mode') return guessSwingIcon(value);
+  if (attribute === 'swing_mode' || attribute === 'swing_horizontal_mode') {
+    return guessSwingIcon(value, attribute === 'swing_horizontal_mode');
+  }
   if (attribute === 'fan_mode' && /^\d$/.test(value)) return `mdi:numeric-${value}-circle-outline`;
   const rules = attribute === 'preset_mode' ? PRESET_RULES : FAN_RULES;
   return rules.find(([regex]) => regex.test(value))?.[1];

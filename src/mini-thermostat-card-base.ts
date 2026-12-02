@@ -8,6 +8,14 @@ import { mdiTuneVariant, mdiAccount, mdiAccountArrowRight } from '@mdi/js';
 
 import { ICONS, UNAVAILABLE, UNKNOWN } from './const';
 import { AttributeIconsConfig, IconAttribute, resolveAttributeIcon } from './attribute-icons';
+import {
+  NumberFormatSettings,
+  clampTemperature,
+  countDecimals,
+  formatTarget,
+  formatValue,
+  roundTo,
+} from './temperature';
 import { MINI_THERMOSTAT_CARD_STYLE } from './styles';
 import { supportsFeature } from './ha-frontend/common/entity/supports-feature';
 import { computeDomain } from './ha-frontend/common/entity/compute_domain';
@@ -72,6 +80,8 @@ export interface MiniThermostatCardConfig {
   icons?: AttributeIconsConfig; // optional icon overrides per attribute value, e.g. icons.fan_mode['medium low']
   show_fan_modes?: boolean;
   show_swing_modes?: boolean;
+  show_swing_horizontal_modes?: boolean;
+  show_mode_labels?: boolean; // show the name of the selected mode under each button group (touch friendly)
   show_away_mode?: boolean;
   show_related_entities?: boolean;
   style?: {
@@ -104,12 +114,16 @@ export class MiniThermostatCardBase extends LitElement {
   showPresetModes: boolean = false;
   showFanModes: boolean = false;
   showSwingModes: boolean = false;
+  showSwingHorizontalModes: boolean = false;
+  showModeLabels: boolean = false;
   showAwayMode: boolean = false;
   showRelatedEntities: boolean = false;
   showLabels: boolean = false;
-  temp: number = 0;
+  temp: number | undefined = undefined;
   stateObj!: HassEntity;
   domain: string = '';
+  private settleTimer?: ReturnType<typeof setTimeout>;
+  private optimisticStates = new Map<string, { value: string; from: string; timer: ReturnType<typeof setTimeout> }>();
   releatedEntities!: [string, import('/workspaces/mini-thermostat-card/src/types').EntityRegistryEntry][];
   layout: 'row' | 'col' = 'row';
 
@@ -149,12 +163,27 @@ export class MiniThermostatCardBase extends LitElement {
       });
     }
 
-    const temp = this.updatingValues ? this.temp : this.stateObj ? this.stateObj.attributes.temperature : html`---`;
-    if (this.updatingValues && this.temp === temp) {
-      this.updatingValues = false;
+    this.clearSettledOptimisticStates();
+
+    // While the user is adjusting the temperature keep the local value until Home Assistant confirms it
+    const serverTemp = this.stateObj.attributes.temperature;
+    if (this.updatingValues) {
+      if (serverTemp === this.temp) this.finishTempUpdate();
     } else {
-      this.temp = temp;
+      this.temp = serverTemp;
     }
+  }
+
+  private finishTempUpdate(): void {
+    this.updatingValues = false;
+    clearTimeout(this.settleTimer);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearTimeout(this.settleTimer);
+    this.optimisticStates.forEach((entry) => clearTimeout(entry.timer));
+    this.optimisticStates.clear();
   }
 
   public setConfig(config: MiniThermostatCardConfig): void {
@@ -172,6 +201,8 @@ export class MiniThermostatCardBase extends LitElement {
     this.showPresetModes = this.config?.show_preset_modes ?? false;
     this.showFanModes = this.config?.show_fan_modes ?? false;
     this.showSwingModes = this.config?.show_swing_modes ?? false;
+    this.showSwingHorizontalModes = this.config?.show_swing_horizontal_modes ?? false;
+    this.showModeLabels = this.config?.show_mode_labels ?? false;
     this.showAwayMode = this.config?.show_away_mode ?? false;
     this.showRelatedEntities = this.config?.show_related_entities ?? false;
     this.showLabels = this.config?.show_sensor_labels ?? true;
@@ -226,12 +257,15 @@ export class MiniThermostatCardBase extends LitElement {
     const supportPresetMode = supportsFeature(stateObj, ClimateEntityFeature.PRESET_MODE);
     const supportFanMode = supportsFeature(stateObj, ClimateEntityFeature.FAN_MODE);
     const supportSwingMode = supportsFeature(stateObj, ClimateEntityFeature.SWING_MODE);
+    const supportSwingHorizontalMode = supportsFeature(stateObj, ClimateEntityFeature.SWING_HORIZONTAL_MODE);
     const supportAwayMode = supportsFeature(stateObj, WaterHeaterEntityFeature.AWAY_MODE);
 
     const showModes = this.showModes;
     const showPresetModes = this.showPresetModes && supportPresetMode && stateObj.attributes.preset_modes;
     const showFanModes = this.showFanModes && supportFanMode && stateObj.attributes.fan_modes;
     const showSwingModes = this.showSwingModes && supportSwingMode && stateObj.attributes.swing_modes;
+    const showSwingHorizontalModes =
+      this.showSwingHorizontalModes && supportSwingHorizontalMode && stateObj.attributes.swing_horizontal_modes;
     const showAwayMode = this.showAwayMode && supportAwayMode && stateObj.attributes.away_mode;
 
     const isLayoutRow = this.config.layout === 'row';
@@ -239,7 +273,11 @@ export class MiniThermostatCardBase extends LitElement {
     const iconLT = isLayoutRow ? ICONS.PLUS : ICONS.UP;
     const iconRB = isLayoutRow ? ICONS.MINUS : ICONS.DOWN;
     const tempUnit = this.getTempUnit();
-    const currentTemp = stateObj?.attributes.current_temperature ?? '---';
+    const rawCurrentTemp = stateObj?.attributes.current_temperature;
+    const currentTemp =
+      rawCurrentTemp === undefined || rawCurrentTemp === null
+        ? '---'
+        : formatValue(rawCurrentTemp, 2, this.numberFormat);
     const showTempUnit = tempUnit !== false;
     const stateString = this.haLocalize(stateObj.state, 'component.' + this.domain + '.entity_component._.state.');
 
@@ -285,7 +323,11 @@ export class MiniThermostatCardBase extends LitElement {
             <div class="sensor-container">${sensorHtml}</div>
           </div>
           <div class="temp-control${isLayoutRow ? ' row' : ' col'}">
-            <ha-icon-button class="first" @click=${() => this.setTemperature(this.stepSize)}>
+            <ha-icon-button
+              class="first"
+              ?disabled=${!this.canIncrease}
+              @click=${() => this.setTemperature(this.stepSize)}
+            >
               <ha-icon style="display:flex" icon="${iconLT}"></ha-icon>
             </ha-icon-button>
             <div class="current-value">
@@ -301,7 +343,11 @@ export class MiniThermostatCardBase extends LitElement {
                   : ''
               }
             </div>
-            <ha-icon-button class="last" @click=${() => this.setTemperature(-this.stepSize)}>
+            <ha-icon-button
+              class="last"
+              ?disabled=${!this.canDecrease}
+              @click=${() => this.setTemperature(-this.stepSize)}
+            >
               <ha-icon style="display:flex" icon="${iconRB}"></ha-icon>
             </ha-icon-button>
           </div>
@@ -314,6 +360,7 @@ export class MiniThermostatCardBase extends LitElement {
                 ${this.renderPresetModes({ hide: !showPresetModes, stateObj })}
                 ${this.renderFanModes({ hide: !showFanModes, stateObj })}
                 ${this.renderSwingModes({ hide: !showSwingModes, stateObj })}
+                ${this.renderSwingModes({ hide: !showSwingHorizontalModes, stateObj, horizontal: true })}
                 ${this.renderAwayMode({ hide: !showAwayMode, stateObj })}
               `
             : html`
@@ -322,6 +369,7 @@ export class MiniThermostatCardBase extends LitElement {
                   ${this.renderPresetModesDropdown({ hide: !showPresetModes, stateObj })}
                   ${this.renderFanModesDropdown({ hide: !showFanModes, stateObj })}
                   ${this.renderSwingModesDropdown({ hide: !showSwingModes, stateObj })}
+                  ${this.renderSwingModesDropdown({ hide: !showSwingHorizontalModes, stateObj, horizontal: true })}
                   ${this.renderAwayModeDropdown({ hide: !showAwayMode, stateObj })}
                 </div>
               `
@@ -333,9 +381,10 @@ export class MiniThermostatCardBase extends LitElement {
                   <div class="modes-title"></div>
                   ${this.releatedEntities.map((entity) => {
                     const relatedStateObj = this.hass.states[entity[0]];
-                    const icon = this.getIcon(relatedStateObj);
+                    const relatedState = this.effectiveState(relatedStateObj);
+                    const icon = this.getIcon({ ...relatedStateObj, state: relatedState });
                     // 'unknown'/'unavailable' must not look active, otherwise colour and icon disagree
-                    const active = relatedStateObj.state === 'on';
+                    const active = relatedState === 'on';
                     // Get friendly name and clean up ID prefixes and suffixes
                     let entityName =
                       relatedStateObj.attributes.friendly_name || relatedStateObj.entity_id.split('.')[1];
@@ -374,35 +423,73 @@ export class MiniThermostatCardBase extends LitElement {
         entity_id: this.config.entity,
         temperature: temp,
       });
-      this.updatingValues = false;
+      // Keep showing the new value until Home Assistant confirms it; fall back to the real value if it never does
+      clearTimeout(this.settleTimer);
+      this.settleTimer = setTimeout(() => {
+        this.updatingValues = false;
+        this.temp = this.stateObj?.attributes.temperature;
+        this.requestUpdate();
+      }, 5000);
     },
     { wait: 1000 },
   );
 
-  // Number of decimal places of a number (0.5 -> 1, 0.25 -> 2, 1 -> 0)
-  private countDecimals(value: unknown): number {
-    const n = Number(value);
-    if (!Number.isFinite(n)) return 0;
-    const [, fraction = ''] = String(n).split('.');
-    return fraction.length;
+  private get numberFormat(): NumberFormatSettings {
+    const locale = this.hass?.locale;
+    return {
+      language: (locale?.language ?? this.hass?.language) as string | undefined,
+      numberFormat: locale?.number_format as string | undefined,
+    };
   }
 
   // Decimals are shown whenever the temperature can have them (fractional step in the card config or on the
   // entity), always with the same number of digits so that the control does not jump around.
   private get tempDecimals(): number {
-    return Math.max(this.countDecimals(this.stepSize), this.countDecimals(this.stateObj?.attributes?.target_temp_step));
+    return Math.max(countDecimals(this.stepSize), countDecimals(this.stateObj?.attributes?.target_temp_step));
   }
 
-  private get tempDisplay() {
-    return typeof this.temp === 'number' ? this.temp.toFixed(this.tempDecimals) : this.temp;
+  private get tempDisplay(): string {
+    const attributes = this.stateObj?.attributes ?? {};
+    return formatTarget(
+      { temperature: this.temp, low: attributes.target_temp_low, high: attributes.target_temp_high },
+      this.tempDecimals,
+      this.numberFormat,
+    );
+  }
+
+  private get isUnavailable(): boolean {
+    return this.stateObj?.state === UNAVAILABLE;
+  }
+
+  // The +/- buttons only work with a single target temperature that the entity can currently change
+  private get canAdjustTemp(): boolean {
+    return !this.isUnavailable && typeof this.temp === 'number';
+  }
+
+  private get canIncrease(): boolean {
+    const max = this.stateObj?.attributes?.max_temp;
+    return this.canAdjustTemp && !(typeof max === 'number' && (this.temp as number) >= max);
+  }
+
+  private get canDecrease(): boolean {
+    const min = this.stateObj?.attributes?.min_temp;
+    return this.canAdjustTemp && !(typeof min === 'number' && (this.temp as number) <= min);
   }
 
   private setTemperature(stepSize: number) {
+    if (!this.canAdjustTemp) return;
+    const current = this.temp as number;
+    const { min_temp, max_temp } = this.stateObj.attributes;
+    // round to avoid floating point noise (24.1 + 0.1 = 24.200000000000003) and stay within the entity limits
+    const decimals = Math.max(this.tempDecimals, countDecimals(current));
+    const next = clampTemperature(roundTo(current + stepSize, decimals), min_temp, max_temp);
+    if (next === current) return;
+
+    clearTimeout(this.settleTimer);
     this.updatingValues = true;
-    // round to avoid floating point noise (24.1 + 0.1 = 24.200000000000003)
-    this.temp = Number((this.temp + stepSize).toFixed(Math.max(this.tempDecimals, this.countDecimals(this.temp))));
+    this.temp = next;
     this.requestUpdate();
-    this._debouncedCallService(this.temp);
+    this._debouncedCallService(next);
   }
 
   private setMode(stateObj, mode) {
@@ -431,7 +518,7 @@ export class MiniThermostatCardBase extends LitElement {
   }
 
   private setPresetMode(stateObj, presetMode) {
-    if (stateObj.state !== presetMode) {
+    if (stateObj.attributes.preset_mode !== presetMode) {
       this._hass.callService(this.domain, 'set_preset_mode', {
         entity_id: this.config.entity,
         preset_mode: presetMode,
@@ -440,7 +527,7 @@ export class MiniThermostatCardBase extends LitElement {
   }
 
   private setFanMode(stateObj, fanMode) {
-    if (stateObj.state !== fanMode) {
+    if (stateObj.attributes.fan_mode !== fanMode) {
       this._hass.callService(this.domain, 'set_fan_mode', {
         entity_id: this.config.entity,
         fan_mode: fanMode,
@@ -449,7 +536,7 @@ export class MiniThermostatCardBase extends LitElement {
   }
 
   private setSwingMode(stateObj, swingMode) {
-    if (stateObj.state !== swingMode) {
+    if (stateObj.attributes.swing_mode !== swingMode) {
       this._hass.callService(this.domain, 'set_swing_mode', {
         entity_id: this.config.entity,
         swing_mode: swingMode,
@@ -458,21 +545,45 @@ export class MiniThermostatCardBase extends LitElement {
   }
 
   private setSwingHorizontalMode(stateObj, swingHorizontalMode) {
-    if (stateObj.state !== swingHorizontalMode) {
+    if (stateObj.attributes.swing_horizontal_mode !== swingHorizontalMode) {
       this._hass.callService(this.domain, 'set_swing_horizontal_mode', {
         entity_id: this.config.entity,
-        set_swing_horizontal_mode: swingHorizontalMode,
+        swing_horizontal_mode: swingHorizontalMode,
       });
     }
   }
 
+  // State to show for a related entity: the expected state right after a click, until Home Assistant reports it
+  private effectiveState(stateObj): string {
+    const entry = this.optimisticStates.get(stateObj.entity_id);
+    return entry && stateObj.state === entry.from ? entry.value : stateObj.state;
+  }
+
+  private clearSettledOptimisticStates(): void {
+    this.optimisticStates.forEach((entry, entityId) => {
+      if (this.hass?.states[entityId]?.state !== entry.from) {
+        clearTimeout(entry.timer);
+        this.optimisticStates.delete(entityId);
+      }
+    });
+  }
+
   private toggleState(stateObj) {
-    console.log('>toggleState: ' + stateObj.state);
-    if (stateObj.attributes.device_class === 'switch') {
-      this._hass.callService('homeassistant', 'toggle', {
-        entity_id: stateObj.entity_id,
-      });
-    }
+    if (stateObj.attributes.device_class !== 'switch' || stateObj.state === UNAVAILABLE) return;
+
+    const next = this.effectiveState(stateObj) === 'on' ? 'off' : 'on';
+    clearTimeout(this.optimisticStates.get(stateObj.entity_id)?.timer);
+    // If Home Assistant never reports a change, drop the expectation after a few seconds
+    const timer = setTimeout(() => {
+      this.optimisticStates.delete(stateObj.entity_id);
+      this.requestUpdate();
+    }, 4000);
+    this.optimisticStates.set(stateObj.entity_id, { value: next, from: stateObj.state, timer });
+    this.requestUpdate();
+
+    this._hass.callService('homeassistant', 'toggle', {
+      entity_id: stateObj.entity_id,
+    });
   }
 
   private renderSensorItem({ hide, state, details }) {
@@ -562,6 +673,7 @@ export class MiniThermostatCardBase extends LitElement {
               </div>
             `;
           })}
+        ${this.renderCaption(stateObj.state, 'component.' + this.domain + '.entity_component._.state.')}
       </div>
     `;
   }
@@ -617,6 +729,10 @@ export class MiniThermostatCardBase extends LitElement {
             </div>
           `;
         })}
+        ${this.renderCaption(
+          stateObj.attributes.preset_mode,
+          'component.climate.entity_component._.state_attributes.preset_mode.state.',
+        )}
       </div>
     `;
   }
@@ -672,6 +788,10 @@ export class MiniThermostatCardBase extends LitElement {
             </div>
           `;
         })}
+        ${this.renderCaption(
+          stateObj.attributes.fan_mode,
+          'component.climate.entity_component._.state_attributes.fan_mode.state.',
+        )}
       </div>
     `;
   }
@@ -699,60 +819,97 @@ export class MiniThermostatCardBase extends LitElement {
     });
   }
 
-  private renderSwingModes({ hide, stateObj }) {
+  // Vertical swing (swing_mode) and horizontal swing (swing_horizontal_mode) share the same rendering
+  private swingInfo(horizontal: boolean) {
+    const attribute = horizontal ? 'swing_horizontal_mode' : 'swing_mode';
+    return {
+      attribute: attribute as IconAttribute,
+      listAttribute: `${attribute}s`,
+      translationPrefix: `component.climate.entity_component._.state_attributes.${attribute}.state.`,
+      labelKey: `component.climate.entity_component._.state_attributes.${attribute}.name`,
+      id: horizontal ? 'swing-horizontal-modes' : 'swing-modes',
+      setMode: (stateObj, mode) =>
+        horizontal ? this.setSwingHorizontalMode(stateObj, mode) : this.setSwingMode(stateObj, mode),
+    };
+  }
+
+  private renderSwingModes({
+    hide,
+    stateObj,
+    horizontal = false,
+  }: {
+    hide: unknown;
+    stateObj: HassEntity | undefined;
+    horizontal?: boolean;
+  }) {
     if (hide || typeof stateObj === 'undefined') return nothing;
+    const info = this.swingInfo(horizontal);
+    const current = stateObj.attributes[info.attribute];
 
     return html`
-      <div id="swing-modes">
-        ${stateObj.attributes.swing_modes.map((swingMode) => {
-          const selected = stateObj.attributes.swing_mode === swingMode;
-          const swingModeLabel = this.haLocalize(
-            swingMode,
-            'component.climate.entity_component._.state_attributes.swing_mode.state.',
-          );
+      <div id="${info.id}">
+        ${stateObj.attributes[info.listAttribute].map((swingMode) => {
+          const selected = current === swingMode;
+          const swingModeLabel = this.haLocalize(swingMode, info.translationPrefix);
           return html`
             <div class="swing-mode-item ${selected ? 'selected-mode' : ''}" title="${swingModeLabel}">
               <ha-icon-button
                 label="${swingModeLabel}"
                 title="${swingModeLabel}"
                 class=""
-                @click=${() => this.setSwingMode(stateObj, swingMode)}
+                @click=${() => info.setMode(stateObj, swingMode)}
               >
                 ${this.getAttributeIcon({
                   slot: '',
                   stateObj,
-                  attribute: 'swing_mode',
+                  attribute: info.attribute,
                   attributeValue: swingMode,
                 })}
               </ha-icon-button>
             </div>
           `;
         })}
+        ${this.renderCaption(current, info.translationPrefix)}
       </div>
     `;
   }
 
-  private renderSwingModesDropdown({ hide, stateObj }) {
+  private renderSwingModesDropdown({
+    hide,
+    stateObj,
+    horizontal = false,
+  }: {
+    hide: unknown;
+    stateObj: HassEntity | undefined;
+    horizontal?: boolean;
+  }) {
     if (hide || typeof stateObj === 'undefined') return nothing;
+    const info = this.swingInfo(horizontal);
 
-    const options = stateObj.attributes.swing_modes!.map((mode) => ({
+    const options = stateObj.attributes[info.listAttribute].map((mode) => ({
       value: mode,
-      label: this.haLocalize(mode, 'component.climate.entity_component._.state_attributes.swing_mode.state.'),
+      label: this.haLocalize(mode, info.translationPrefix),
     }));
 
     const renderMenuIcon = (value: string) =>
-      this.getAttributeIcon({ slot: '', stateObj, attribute: 'swing_mode', attributeValue: value });
+      this.getAttributeIcon({ slot: '', stateObj, attribute: info.attribute, attributeValue: value });
 
     return this.renderDropdown({
       stateObj,
-      label: 'component.climate.entity_component._.state_attributes.swing_mode.name',
-      value: stateObj.attributes.swing_mode,
-      disabled: stateObj.attributes.swing_mode === UNAVAILABLE,
-      handleOperation: (ev) => this.setSwingMode(stateObj, ev.detail.value ?? ev.detail.item?.value),
+      label: info.labelKey,
+      value: stateObj.attributes[info.attribute],
+      disabled: stateObj.attributes[info.attribute] === UNAVAILABLE,
+      handleOperation: (ev) => info.setMode(stateObj, ev.detail.value ?? ev.detail.item?.value),
       icon: nothing,
       options,
       renderMenuIcon,
     });
+  }
+
+  // Name of the selected value under a button group, for touch screens where tooltips do not exist
+  private renderCaption(value: unknown, translationPrefix: string) {
+    if (!this.showModeLabels || value === undefined || value === null || value === '') return nothing;
+    return html`<div class="mode-caption">${this.haLocalize(String(value), translationPrefix)}</div>`;
   }
 
   private renderAwayMode({ hide, stateObj }) {
@@ -782,6 +939,10 @@ export class MiniThermostatCardBase extends LitElement {
             </div>
           `;
         })}
+        ${this.renderCaption(
+          currentAwayMode,
+          'component.water_heater.entity_component._.state_attributes.away_mode.state.',
+        )}
       </div>
     `;
   }

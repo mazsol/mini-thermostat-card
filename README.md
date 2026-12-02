@@ -163,6 +163,8 @@ temperature_style:
 | `preset_modes`          | list           | No       | Ordered list of preset modes to display; if omitted, all presets are shown | All presets |
 | `show_fan_modes`        | boolean        | No       | Show fan mode controls                           | `false`             |
 | `show_swing_modes`      | boolean        | No       | Show swing mode controls                         | `false`             |
+| `show_swing_horizontal_modes` | boolean  | No       | Show horizontal swing mode controls (if the entity supports them) | `false` |
+| `show_mode_labels`      | boolean        | No       | Show the name of the selected mode under each button group (useful on touch screens without tooltips) | `false` |
 | `show_away_mode`        | boolean        | No       | Show away mode controls (water heaters only)     | `false`             |
 | `show_related_entities` | boolean        | No       | Display related entities from same device        | `false`             |
 | `icons`                 | object         | No       | Icon overrides for preset, fan and swing values (see [Custom Icons](#custom-icons-for-preset-fan-and-swing-modes)) | - |
@@ -238,6 +240,14 @@ preset_modes:
 
 Presets not listed in `preset_modes` are hidden. If `preset_modes` is omitted, all presets are shown in their default order. The order and visibility can also be configured via the visual editor.
 
+### Behaviour Notes
+
+- **Temperature limits:** the `+`/`−` buttons respect the entity's `min_temp` and `max_temp` and are disabled at the limit.
+- **Decimals:** if the step (`step_size` or the entity's `target_temp_step`) is fractional, the target temperature is always shown with the same number of decimals (`24.0`, `24.5`) so the control does not jump. The decimal separator follows your Home Assistant language / number format.
+- **Range targets:** in `heat_cool` mode, where an entity has only a low/high target, the range is shown (`20.0 – 24.0`) and the `+`/`−` buttons are disabled. If no target is known, `---` is shown.
+- **Unavailable entities:** the card is greyed out and its controls are disabled.
+- **Related entities:** toggling a switch is reflected immediately; the real state replaces it as soon as Home Assistant reports it.
+
 ### Custom Icons for Preset, Fan and Swing Modes
 
 Home Assistant only provides icons for the standard values (`eco`, `auto`, `low`, `vertical`, ...). For
@@ -258,6 +268,8 @@ icons:
     medium low: mdi:fan-speed-1
   swing_mode:
     fixed_upper: mdi:arrow-up
+  swing_horizontal_mode:
+    left_center: mdi:arrow-left-thin
   preset_mode:
     none: mdi:close
 ```

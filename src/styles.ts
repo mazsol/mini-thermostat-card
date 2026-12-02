@@ -57,6 +57,36 @@ export const MINI_THERMOSTAT_CARD_STYLE = css`
     --mdc-icon-button-size: 26px;
     --mdc-icon-size: 24px;
   }
+  /* Entity is unavailable: grey out the card and ignore clicks on the controls */
+  ha-card.unavailable {
+    --mode-color: var(--state-unavailable-color, var(--disabled-text-color));
+  }
+  ha-card.unavailable
+    :is(
+      .temp-control,
+      #modes,
+      #preset-modes,
+      #fan-modes,
+      #swing-modes,
+      #swing-horizontal-modes,
+      #away-mode,
+      #dropdown-modes
+    ) {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  .temp-control ha-icon-button[disabled] {
+    opacity: 0.35;
+  }
+  /* Name of the selected mode under a button group (show_mode_labels) */
+  .mode-caption {
+    flex-basis: 100%;
+    text-align: center;
+    font-size: 0.75rem;
+    line-height: 1;
+    padding-bottom: 4px;
+    color: var(--secondary-text-color);
+  }
   ha-control-select-menu {
     width: 140px;
   }
@@ -93,13 +123,15 @@ export const MINI_THERMOSTAT_CARD_STYLE = css`
   #fan-modes .selected-mode {
     color: var(--mode-color);
   }
-  #swing-modes {
+  #swing-modes,
+  #swing-horizontal-modes {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     color: var(--disabled-text-color);
   }
-  #swing-modes .selected-mode {
+  #swing-modes .selected-mode,
+  #swing-horizontal-modes .selected-mode {
     color: var(--mode-color);
   }
   #away-mode {

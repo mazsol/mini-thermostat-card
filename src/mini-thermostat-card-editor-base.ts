@@ -34,6 +34,8 @@ export class MiniThermostatCardEditorBase extends LitElement {
     const supportFanMode = stateObj && domain === 'climate' && supportsFeature(stateObj, ClimateEntityFeature.FAN_MODE);
     const supportSwingMode =
       stateObj && domain === 'climate' && supportsFeature(stateObj, ClimateEntityFeature.SWING_MODE);
+    const supportSwingHorizontalMode =
+      stateObj && domain === 'climate' && supportsFeature(stateObj, ClimateEntityFeature.SWING_HORIZONTAL_MODE);
     const supportAwayMode =
       stateObj && domain === 'water_heater' && supportsFeature(stateObj, WaterHeaterEntityFeature.AWAY_MODE);
 
@@ -178,6 +180,15 @@ export class MiniThermostatCardEditorBase extends LitElement {
           ></ha-switch>
         </ha-formfield>
 
+        <ha-formfield label="${localize('editor.show_swing_horizontal_modes')}">
+          <ha-switch
+            .checked=${this._config.show_swing_horizontal_modes === true}
+            .configValue=${'show_swing_horizontal_modes'}
+            .disabled=${!supportSwingHorizontalMode}
+            @change=${this._valueChanged}
+          ></ha-switch>
+        </ha-formfield>
+
         <ha-formfield label="${localize('editor.show_away_mode')}">
           <ha-switch
             .checked=${this._config.show_away_mode === true}
@@ -194,8 +205,38 @@ export class MiniThermostatCardEditorBase extends LitElement {
             @change=${this._valueChanged}
           ></ha-switch>
         </ha-formfield>
+
+        <ha-formfield label="${localize('editor.show_mode_labels')}">
+          <ha-switch
+            .checked=${this._config.show_mode_labels === true}
+            .configValue=${'show_mode_labels'}
+            @change=${this._valueChanged}
+          ></ha-switch>
+        </ha-formfield>
+
+        <div class="icons-editor">
+          <div class="preset-modes-label">${localize('editor.icons')}</div>
+          <ha-yaml-editor
+            .defaultValue=${this._config.icons ?? {}}
+            @value-changed=${this._iconsChanged}
+          ></ha-yaml-editor>
+        </div>
       </div>
     `;
+  }
+
+  private _iconsChanged(ev): void {
+    ev.stopPropagation();
+    if (!this._config || !ev.detail || ev.detail.isValid === false) return;
+
+    const value = ev.detail.value;
+    const newConfig = { ...this._config };
+    if (!value || typeof value !== 'object' || Object.keys(value).length === 0) {
+      delete newConfig.icons;
+    } else {
+      newConfig.icons = value;
+    }
+    fireEvent(this, 'config-changed', { config: newConfig });
   }
 
   private _renderPresetModesEditor(stateObj) {
@@ -372,7 +413,8 @@ export class MiniThermostatCardEditorBase extends LitElement {
       align-items: center;
       padding: 8px 0;
     }
-    .preset-modes-editor {
+    .preset-modes-editor,
+    .icons-editor {
       border: 1px solid var(--divider-color);
       border-radius: 8px;
       padding: 8px 12px;
